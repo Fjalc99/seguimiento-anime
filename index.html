@@ -43,7 +43,7 @@ button,input,select{font:inherit;color:inherit}
 <div class="stat"><b id="perDay">-</b><span id="perDayLbl">al día hasta la fecha</span></div>
 </div>
 <div class="goal"><label for="goal">Quiero estar al día el</label><input type="date" id="goal"></div>
-<div class="goal" id="prefRow"><label for="lang">Ver con</label><select id="lang"><option value="sub">subtítulos en inglés</option><option value="dub">doblaje en inglés</option></select><select id="res" aria-label="Calidad"><option value="480">480p</option><option value="720">720p</option><option value="1080">1080p</option></select></div>
+<div class="goal" id="prefRow"><label for="lang">Ver con</label><select id="lang"><option value="es-sub">subtítulos en español</option><option value="en-sub">subtítulos en inglés</option><option value="en-dub">doblaje en inglés</option></select><select id="res" aria-label="Calidad"><option value="480">480p</option><option value="720">720p</option><option value="1080">1080p</option></select></div>
 <div class="goal" id="skipRow"><label><input type="checkbox" id="skip"> Saltarme el relleno (no contarlo)</label></div>
 </section>
 
@@ -113,7 +113,7 @@ var SERIES=[
  {id:"shippuden",name:"Naruto Shippuden",filler:true,link:false,l1:"canon y mixtos",l2:"de relleno",arcs:fromRanges("shippuden",{mx:"1-19,24-25,45,49-50,54,56,89-90,113,115,127-128,213,254,296,324,327-328,330-331,338,346,362,385-386,415,419,426,451-458,460-462,469,471-472,478-479",fl:"57-71,91-112,144-151,170-171,176-196,223-242,257-260,271,279-281,284-295,303-320,347-361,376-377,388-390,394-413,416-417,422-423,427-450,464-468,480-483"},SHIP,23)}
 ];
 SERIES.forEach(function(s){s.arcs.forEach(function(a){a.key=s.id+"|"+a.saga+"|"+a.name})});
-var sid="onepace",seen={},goals={},refs=[],prog={},pref={lang:"sub",res:"720"},skip=false;
+var sid="onepace",seen={},goals={},refs=[],prog={},pref={lang:"es-sub",res:"720"},skip=false;
 var files={},cur=null,vurl=null;
 function S(){return SERIES.filter(function(s){return s.id===sid})[0]}
 function defaults(){
@@ -129,7 +129,7 @@ var cloud=null,cloudTimer=null;
 function persist(){lastT=Date.now();try{localStorage.setItem("anime-tracker-v3",JSON.stringify(state()))}catch(e){}
  if(cloud){clearTimeout(cloudTimer);cloudTimer=setTimeout(function(){cloud.set(JSON.parse(JSON.stringify(state()))).then(function(){setCloudMsg("☁ Guardado en tu cuenta")}).catch(function(){setCloudMsg("💾 Solo en este navegador (no se pudo guardar en la nube)")})},900)}}
 function setCloudMsg(m){var e=document.getElementById("cloudmsg");if(e)e.textContent=m}
-function applyState(s0){seen=s0.seen;goals=s0.goals||{};prog=s0.prog||{};pref=s0.pref||pref;skip=!!s0.skip;lastT=s0.t||0;if(SERIES.some(function(z){return z.id===s0.sid}))sid=s0.sid}
+function applyState(s0){seen=s0.seen;goals=s0.goals||{};prog=s0.prog||{};pref=s0.pref||pref;if(["es-sub","en-sub","en-dub"].indexOf(pref.lang)<0)pref={lang:"es-sub",res:pref.res||"720"};skip=!!s0.skip;lastT=s0.t||0;if(SERIES.some(function(z){return z.id===s0.sid}))sid=s0.sid}
 async function initCloud(){
  try{
   var db=await claude.use("db"),user=await claude.use("user");
@@ -151,14 +151,21 @@ function parseClock(x){var p=String(x||"").split(":").map(Number);if(p.some(isNa
 function setProg(k,i,t){prog[k]=prog[k]||{};if(t>0&&!seen[k][i])prog[k][i]=t;else delete prog[k][i]}
 function clearProg(k,i){if(prog[k])delete prog[k][i]}
 function fmt(t){t=Math.floor(t);var h=Math.floor(t/3600),m=Math.floor(t%3600/60),c=t%60;var z=function(n){return String(n).padStart(2,"0")};return z(h)+":"+z(m)+":"+z(c)}
-function setLinks(){refs.forEach(function(r){if(r.go)r.go.href="https://onepace.net/go/"+r.a.slug+"?lang=en&type="+pref.lang+"&res="+pref.res})}
+var ESUB={"romance-dawn":[480,720,1080],"orange-town":[480,720,1080],"syrup-village":[480,720,1080],"gaimon":[720,1080],"baratie":[480,720,1080],"arlong-park":[480,720,1080],"the-adventures-of-buggys-crew":[480,720,1080],"loguetown":[480,720,1080],"reverse-mountain":[720,1080],"whisky-peak":[480],"the-trials-of-koby-meppo":[720,1080],"little-garden":[480,720,1080],"drum-island":[720,1080],"alabasta":[480,720,1080],"jaya":[720,1080],"skypiea":[480,720,1080],"enies-lobby":[480,720,1080],"post-enies-lobby":[480,720,1080],"thriller-bark":[720],"sabaody-archipelago":[720],"amazon-lily":[720],"impel-down":[720],"if-you-could-go-anywhere-the-adventures-of-the-straw-hats":[480,720,1080],"marineford":[720],"post-war":[720,1080],"return-to-sabaody":[720,1080],"fishman-island":[480,720,1080],"punk-hazard":[720],"dressrosa":[720],"zou":[720],"whole-cake-island":[720],"reverie":[480,720,1080],"wano":[480,720,1080]};
+function bestRes(list,want){var w=+want,ok=list.filter(function(x){return x<=w});return ok.length?ok[ok.length-1]:list[0]}
+function setLinks(){var es=pref.lang==="es-sub";refs.forEach(function(r){if(!r.go)return;var sl=r.a.slug;
+ if(es){var L=ESUB[sl];
+  if(L){r.go.href="https://onepace.net/go/"+sl+"?lang=es-419&type=sub&res="+bestRes(L,pref.res);r.go.textContent="Ver en Pixeldrain (sub español) ↗";r.go.title="Calidad disponible: "+L.join("p, ")+"p"}
+  else{r.go.href="https://onepace.net/es-419/watch#"+sl;r.go.textContent="Sin sub español en One Pace: ver opciones ↗";r.go.title="Este arco no tiene subtítulos en español en One Pace"}
+  if(r.op)r.op.href="https://onepace.net/es-419/watch#"+sl}
+ else{var t=pref.lang==="en-dub"?"dub":"sub";r.go.href="https://onepace.net/go/"+sl+"?lang=en&type="+t+"&res="+pref.res;r.go.textContent="Ver en Pixeldrain ↗";r.go.title="";if(r.op)r.op.href="https://onepace.net/en/watch#"+sl}})}
 
 function build(){
  var s=S(),list=document.getElementById("list"),cur2="";
  list.innerHTML="";refs=[];
  s.arcs.forEach(function(a){
   if(a.saga&&a.saga!==cur2){cur2=a.saga;var h=document.createElement("h2");h.textContent=cur2;h.className="saga";list.appendChild(h)}
-  var k=a.key,go=null,d=document.createElement("details");d.className="arc"+(a.anime?" anime":"");
+  var k=a.key,go=null,opRef=null,d=document.createElement("details");d.className="arc"+(a.anime?" anime":"");
   var sm=document.createElement("summary");
   sm.innerHTML='<span class="dot"></span><span class="nm"><b></b><small></small></span><span class="cnt"></span>';
   sm.querySelector("b").textContent=a.name;
@@ -178,7 +185,7 @@ function build(){
   row.appendChild(all);row.appendChild(none);
   if(hasF){var fb=document.createElement("button");fb.type="button";fb.className="mini";fb.textContent="Relleno visto";fb.addEventListener("click",function(){a.types.forEach(function(t,i){if(t==="f"){seen[k][i]=1;clearProg(k,i)}});update(true)});row.appendChild(fb)}
   if(a.anime){var t=document.createElement("span");t.style.color="var(--mut)";t.textContent="No está en One Pace: se ve en Crunchyroll o Netflix.";row.appendChild(t)}
-  else if(s.link){go=document.createElement("a");go.target="_blank";go.rel="noopener";go.textContent="Ver en Pixeldrain ↗";row.appendChild(go);var op=document.createElement("a");op.href="https://onepace.net/en/watch#"+a.slug;op.target="_blank";op.rel="noopener";op.textContent="Todas las opciones ↗";row.appendChild(op)}
+  else if(s.link){go=document.createElement("a");go.target="_blank";go.rel="noopener";go.textContent="Ver en Pixeldrain ↗";row.appendChild(go);var op=document.createElement("a");op.href="https://onepace.net/en/watch#"+a.slug;op.target="_blank";op.rel="noopener";op.textContent="Todas las opciones ↗";row.appendChild(op);opRef=op}
   var lab=document.createElement("label");lab.className="mini";lab.textContent="Cargar mis archivos";
   var inp=document.createElement("input");inp.type="file";inp.multiple=true;inp.accept="video/*,.mkv";inp.style.display="none";lab.appendChild(inp);row.appendChild(lab);
   body.appendChild(row);
@@ -190,7 +197,7 @@ function build(){
   var fnote=document.createElement("div");fnote.style.cssText="font-size:12px;color:var(--mut);margin-top:6px";body.appendChild(fnote);
   var play=document.createElement("div");play.className="eps";play.style.marginTop="8px";body.appendChild(play);
   d.appendChild(body);list.appendChild(d);
-  var ref={a:a,k:k,d:d,btns:btns,cnt:sm.querySelector(".cnt"),sub:sm.querySelector("small"),play:play,fnote:fnote,go:go};
+  var ref={a:a,k:k,d:d,btns:btns,cnt:sm.querySelector(".cnt"),sub:sm.querySelector("small"),play:play,fnote:fnote,go:go,op:opRef};
   inp.addEventListener("change",function(){setFiles(ref,inp.files)});
   refs.push(ref);
   if(files[k])renderPlay(ref);
