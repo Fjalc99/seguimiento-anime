@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Seguimiento de anime por arcos</title>
+<meta name="claude:search" content="Lista de comprobación para seguir el visionado de series de anime por arcos: One Pace, Naruto y Naruto Shippuden. Cada episodio tiene su casilla, el relleno y los episodios mixtos están marcados, y hay un contador de episodios restantes, horas pendientes y minutos al día hasta una fecha objetivo. Parecido a un tracker de series o una hoja de progreso.">
+<style>
+:root{--bg:#fafaf8;--card:#fff;--ink:#1a1a1a;--mut:#666;--line:#e3e3df;--acc:#257de0;--ok:#008a17;--ora:#f47230;--mix:#f2a600;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#191919;--card:#232323;--ink:#efefef;--mut:#9c9c9c;--line:#363636;--acc:#338ced;--ok:#0aac23;--ora:#e76624;--mix:#d28e05}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px 16px 48px}
+h1{font-size:22px;font-weight:500;margin:8px 0 4px}
+h2{font-size:13px;font-weight:500;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin:24px 0 8px}
+button,input,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head>
+<body><main>
+<h1>Seguimiento de anime por arcos</h1>
+<p id="cloudmsg" style="margin:0 0 10px;font-size:12px;opacity:.7"></p>
+<p style="margin:0 0 12px;color:var(--mut);font-size:14px">Marca los episodios que ya has visto. El contador se actualiza solo.</p>
+<div id="tabs" role="group" aria-label="Serie" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div>
+
+<section style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px">
+<style>
+.big{font-size:44px;font-weight:500;line-height:1.1;font-variant-numeric:tabular-nums}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:12px 0}
+.bar>i{display:block;height:100%;background:var(--acc);width:0}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--bg);border-radius:8px;padding:10px 12px}
+.stat b{display:block;font-size:20px;font-weight:500;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--mut)}
+.goal{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px;flex-wrap:wrap}
+.goal input[type=date],.goal select{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 8px}
+.tab{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:6px 14px;cursor:pointer;font-size:14px}
+.tab[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+</style>
+<div style="font-size:14px;color:var(--mut)">Te quedan para ponerte al día</div>
+<div class="big"><span id="rem">0</span> <span style="font-size:18px;font-weight:400;color:var(--mut)">episodios</span></div>
+<div class="bar" role="progressbar" aria-label="Progreso total" id="pbar"><i id="pfill"></i></div>
+<div style="font-size:13px;color:var(--mut)" id="pline"></div>
+<div style="font-size:14px;margin-top:8px" id="cont"></div><button class="btn" id="contBtn" type="button" style="display:none;margin-top:8px">▶ Reanudar</button>
+<div class="stats" style="margin-top:12px">
+<div class="stat"><b id="remP">0</b><span id="l1">de One Pace</span></div>
+<div class="stat"><b id="remA">0</b><span id="l2">del anime original</span></div>
+<div class="stat"><b id="remH">0 h</b><span>de visionado</span></div>
+<div class="stat"><b id="perDay">-</b><span id="perDayLbl">al día hasta la fecha</span></div>
+</div>
+<div class="goal"><label for="goal">Quiero estar al día el</label><input type="date" id="goal"></div>
+<div class="goal" id="prefRow"><label for="lang">Ver con</label><select id="lang"><option value="sub">subtítulos en inglés</option><option value="dub">doblaje en inglés</option></select><select id="res" aria-label="Calidad"><option value="480">480p</option><option value="720">720p</option><option value="1080">1080p</option></select></div>
+<div class="goal" id="skipRow"><label><input type="checkbox" id="skip"> Saltarme el relleno (no contarlo)</label></div>
+</section>
+
+<div id="legend" style="display:none;font-size:12px;color:var(--mut);margin-top:10px;gap:14px;flex-wrap:wrap"><span><b class="lg" style="border:1px solid var(--line)"></b> canon</span><span><b class="lg" style="border:1px solid var(--line);border-top:3px solid var(--mix)"></b> mixto (canon con relleno)</span><span><b class="lg" style="border:1px dashed var(--mut);opacity:.75"></b> relleno</span></div>
+<p id="note" style="font-size:13px;color:var(--mut);margin:12px 0 0"></p>
+
+<section id="player" style="display:none;margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px">
+<div id="pTitle" style="font-size:14px;margin-bottom:8px;word-break:break-word"></div>
+<video id="vid" controls playsinline style="width:100%;border-radius:8px;background:#000"></video>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center">
+<button class="btn" id="pPrev" type="button">◀ Anterior</button><button class="btn" id="pNext" type="button">Siguiente ▶</button>
+<label class="btn" for="pSub">Subtítulos (.srt o .vtt)</label><input type="file" id="pSub" accept=".srt,.vtt" style="display:none">
+</div>
+<div id="pNote" style="font-size:12px;color:var(--mut);margin-top:6px"></div>
+</section>
+
+<div id="list"></div>
+
+<div style="margin-top:24px;display:flex;gap:8px;flex-wrap:wrap">
+<button class="btn" id="btnReset" type="button">Volver al punto inicial</button>
+<button class="btn" id="btnAll" type="button">Marcar todo como visto</button>
+<button class="btn" id="btnExp" type="button">Exportar mi progreso</button>
+<button class="btn" id="btnImp" type="button">Importar progreso</button>
+<input type="file" id="impf" accept=".json,application/json" style="display:none">
+</div>
+<style>
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px;cursor:pointer;font-size:14px}.btn:hover{border-color:var(--acc)}
+.lg{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;background:var(--bg)}
+.saga{margin-top:20px}
+details.arc{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+details.arc>summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;align-items:center;gap:10px}
+details.arc>summary::-webkit-details-marker{display:none}
+.nm{flex:1;min-width:0}.nm b{font-weight:500}
+.nm small{display:block;font-size:12px;color:var(--mut)}
+.cnt{font-size:13px;font-variant-numeric:tabular-nums;color:var(--mut);white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line);flex:none}
+.done .dot{background:var(--ok)}
+.body{padding:0 14px 14px}
+.eps{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.ep{min-width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:13px;font-variant-numeric:tabular-nums;padding:0 4px}
+.ep.t-f{border:1px dashed var(--mut);color:var(--mut);opacity:.75}
+.ep.t-m{border-top:3px solid var(--mix)}
+.ep[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff;opacity:1}
+.anime .ep[aria-pressed=true]{background:var(--ora);border-color:var(--ora)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px}
+.row a{color:var(--acc)}
+.mini{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:4px 10px;cursor:pointer;font-size:13px}
+.ep.has{box-shadow:inset 0 -3px 0 var(--ok)}
+.ep.pl{width:auto;padding:0 10px}
+.ep.wip{border:2px solid var(--ora);color:var(--ora)}
+.row input[type=number],.row input[type=time]{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:4px 6px}
+</style>
+</main>
+<script>
+var OP=[["East Blue", "Romance Dawn", 4, 0, 85, "romance-dawn"], ["East Blue", "Orange Town", 3, 0, 88, "orange-town"], ["East Blue", "Syrup Village", 7, 0, 169, "syrup-village"], ["East Blue", "Gaimon", 1, 0, 21, "gaimon"], ["East Blue", "Baratie", 8, 0, 216, "baratie"], ["East Blue", "Arlong Park", 10, 0, 261, "arlong-park"], ["East Blue", "Aventuras de la tripulación de Buggy", 1, 0, 23, "the-adventures-of-buggys-crew"], ["East Blue", "Loguetown", 4, 0, 90, "loguetown"], ["Alabasta", "Reverse Mountain", 2, 0, 55, "reverse-mountain"], ["Alabasta", "Whisky Peak", 2, 0, 71, "whisky-peak"], ["Alabasta", "Las pruebas de Koby y Meppo", 1, 0, 15, "the-trials-of-koby-meppo"], ["Alabasta", "Little Garden", 5, 0, 148, "little-garden"], ["Alabasta", "Drum Island", 8, 0, 248, "drum-island"], ["Alabasta", "Alabasta", 21, 0, 596, "alabasta"], ["Isla del Cielo", "Jaya", 8, 0, 176, "jaya"], ["Isla del Cielo", "Skypiea", 25, 0, 690, "skypiea"], ["Water 7", "Long Ring Long Land", 7, 0, 167, "long-ring-long-land"], ["Water 7", "Water Seven", 20, 0, 586, "water-seven"], ["Water 7", "Enies Lobby", 25, 0, 645, "enies-lobby"], ["Water 7", "Post-Enies Lobby", 6, 0, 150, "post-enies-lobby"], ["Thriller Bark", "Thriller Bark", 22, 0, 539, "thriller-bark"], ["Summit War", "Sabaody Archipelago", 11, 0, 303, "sabaody-archipelago"], ["Summit War", "Amazon Lily", 5, 0, 140, "amazon-lily"], ["Summit War", "Impel Down", 10, 0, 317, "impel-down"], ["Summit War", "If You Could Go Anywhere... (Aventuras de los Sombrero de Paja)", 1, 0, 23, "if-you-could-go-anywhere-the-adventures-of-the-straw-hats"], ["Summit War", "Marineford", 17, 0, 438, "marineford"], ["Summit War", "Post-War", 8, 0, 330, "post-war"], ["Isla Gyojin", "Return to Sabaody", 3, 0, 98, "return-to-sabaody"], ["Isla Gyojin", "Fishman Island", 24, 0, 783, "fishman-island"], ["Dressrosa", "Punk Hazard", 22, 0, 574, "punk-hazard"], ["Dressrosa", "Dressrosa", 48, 0, 1326, "dressrosa"], ["Whole Cake", "Zou", 10, 0, 300, "zou"], ["Whole Cake", "Whole Cake Island", 39, 0, 1276, "whole-cake-island"], ["Whole Cake", "Reverie", 3, 0, 97, "reverie"], ["Wano", "Wano (hasta ahora)", 63, 0, 1906, "wano"], ["Final", "Egghead (hasta ahora)", 22, 0, 658, "egghead"], ["Final", "Anime original 1131-1180 (Egghead y Elbaf)", 50, 1, 1050, ""]];
+function R(s){var o={};s.split(",").forEach(function(p){p=p.trim();if(!p)return;var a=p.split("-").map(Number),b=a.length>1?a[1]:a[0];for(var i=a[0];i<=b;i++)o[i]=1});return o}
+function fromRanges(id,sets,list,epMin){
+ var MX=R(sets.mx),FL=R(sets.fl),out=[];
+ list.forEach(function(r){var n=r[2]-r[1]+1,t=[];for(var e=r[1];e<=r[2];e++)t.push(FL[e]?"f":MX[e]?"m":"c");out.push({saga:"",name:r[0],n:n,anime:0,min:n*epMin,slug:"",start:r[1],types:t})});
+ return out;
+}
+var NARUTO=[["Land of Waves",1,19],["Examen Chunin",20,67],["Konoha Crush",68,80],["Búsqueda de Tsunade",81,100],["Escolta al País del Té (101-106)",101,106],["Recuperación de Sasuke",107,135],["Investigación en el País de los Campos de Arroz",136,141],["Mizuki Tracking Mission",142,147],["Relleno suelto 148-151",148,151],["Kurosuki Family Removal Mission",152,157],["Misiones de relleno 158-177 (agrupadas)",158,177],["Star Guard Mission",178,183],["Relleno suelto 184-196 (agrupado)",184,196],["Konoha Plans Recapture Mission",197,201],["Yakumo Kurama Rescue Mission",202,207],["Gantetsu y Menma (208-215)",208,215],["Sunagakure Support Mission",216,220]];
+var SHIP=[["Kazekage Rescue",1,32],["Long-Awaited Reunion",33,53],["Guardian Shinobi Twelve",54,71],["Immortal Devastators: Hidan y Kakuzu",72,88],["Three-Tails' Appearance",89,112],["Master's Prophecy and Vengeance",113,143],["Six-Tails Unleashed",144,151],["Two Saviors",152,175],["Past Arc: The Locus of the Leaf",176,196],["The Five Kage Summit",197,222],["Paradise Life on a Boat",223,242],["Nine-Tails Taming and Karmic Encounters",243,275],["The Seven Ninja Swordsmen",276,289],["Power",290,295],["Great Ninja War: Assailants From Afar",296,320],["Great Ninja War: Sasuke and Itachi",321,348],["Kakashi: Shadow of the Anbu Black Ops",349,361],["Great Ninja War: Team 7 Returns",362,372],["Great Ninja War: Obito Uchiha",373,393],["In Naruto's Footsteps: The Friend's Path",394,413],["Infinite Tsukuyomi: The Invocation",414,431],["Jiraiya Shinobi Handbook",432,450],["Itachi's Story",451,458],["The Origins of Ninshu",459,469],["Naruto and Sasuke",470,479],["Nostalgic Days",480,483],["Sasuke Shinden: Book of Sunrise",484,488],["Shikamaru Hiden",489,493],["The Perfect Day for a Wedding",494,500]];
+var SERIES=[
+ {id:"onepace",name:"One Pace",filler:false,link:true,l1:"de One Pace",l2:"del anime original",arcs:OP.map(function(a){var n=a[2];return{saga:a[0],name:a[1],n:n,anime:a[3],min:a[4],slug:a[5],start:1,types:Array(n).fill("c")}})},
+ {id:"naruto",name:"Naruto",filler:true,link:false,l1:"canon y mixtos",l2:"de relleno",arcs:fromRanges("naruto",{mx:"7,9,14-16,18-21,23-24,27-30,37-41,43-47,49,52-60,63,66,69-72,74,83,98-100,112-114,126-127,130-131,141-142,220",fl:"26,97,101-106,136-140,143-219"},NARUTO,23)},
+ {id:"shippuden",name:"Naruto Shippuden",filler:true,link:false,l1:"canon y mixtos",l2:"de relleno",arcs:fromRanges("shippuden",{mx:"1-19,24-25,45,49-50,54,56,89-90,113,115,127-128,213,254,296,324,327-328,330-331,338,346,362,385-386,415,419,426,451-458,460-462,469,471-472,478-479",fl:"57-71,91-112,144-151,170-171,176-196,223-242,257-260,271,279-281,284-295,303-320,347-361,376-377,388-390,394-413,416-417,422-423,427-450,464-468,480-483"},SHIP,23)}
+];
+SERIES.forEach(function(s){s.arcs.forEach(function(a){a.key=s.id+"|"+a.saga+"|"+a.name})});
+var sid="onepace",seen={},goals={},refs=[],prog={},pref={lang:"sub",res:"720"},skip=false;
+var files={},cur=null,vurl=null;
+function S(){return SERIES.filter(function(s){return s.id===sid})[0]}
+function defaults(){
+ seen={};prog={};
+ SERIES.forEach(function(s){var r=false;s.arcs.forEach(function(a){
+  if(s.id==="onepace"){if(a.name==="Skypiea"){seen[a.key]=Array.from({length:a.n},function(_,i){return i<13?1:0});r=true}else seen[a.key]=Array(a.n).fill(r?0:1)}
+  else seen[a.key]=Array(a.n).fill(0)})});
+}
+function normalize(){SERIES.forEach(function(s){s.arcs.forEach(function(a){var o=seen[a.key];if(!Array.isArray(o)||o.length!==a.n){o=o||[];seen[a.key]=Array.from({length:a.n},function(_,i){return o[i]?1:0})}})})}
+var lastT=0;
+function state(){return{seen:seen,goals:goals,prog:prog,pref:pref,skip:skip,sid:sid,v:3,t:lastT}}
+var cloud=null,cloudTimer=null;
+function persist(){lastT=Date.now();try{localStorage.setItem("anime-tracker-v3",JSON.stringify(state()))}catch(e){}
+ if(cloud){clearTimeout(cloudTimer);cloudTimer=setTimeout(function(){cloud.set(JSON.parse(JSON.stringify(state()))).then(function(){setCloudMsg("☁ Guardado en tu cuenta")}).catch(function(){setCloudMsg("💾 Solo en este navegador (no se pudo guardar en la nube)")})},900)}}
+function setCloudMsg(m){var e=document.getElementById("cloudmsg");if(e)e.textContent=m}
+function applyState(s0){seen=s0.seen;goals=s0.goals||{};prog=s0.prog||{};pref=s0.pref||pref;skip=!!s0.skip;lastT=s0.t||0;if(SERIES.some(function(z){return z.id===s0.sid}))sid=s0.sid}
+async function initCloud(){
+ try{
+  var db=await claude.use("db"),user=await claude.use("user");
+  if(!db||!user||!user.id)return;
+  var id=await user.id();
+  var ref=db.doc("data/users/"+id+"/tracker");
+  var snapS=await ref.get();
+  if(snapS.metadata&&snapS.metadata.fromCache&&!snapS.exists)throw 0;
+  cloud=ref;
+  var d=snapS.exists?snapS.data():null;
+  if(d&&d.v===3&&d.seen&&(d.t||0)>lastT){applyState(JSON.parse(JSON.stringify(d)));normalize();build();setLinks();showSeries();var x=document.getElementById("lang");if(x){x.value=pref.lang;document.getElementById("res").value=pref.res;document.getElementById("skip").checked=skip}
+   try{localStorage.setItem("anime-tracker-v3",JSON.stringify(state()))}catch(e){}}
+  else{lastT=lastT||Date.now();persist()}
+  setCloudMsg("☁ Guardado en tu cuenta · cada persona tiene su propio progreso");
+ }catch(e){setCloudMsg("💾 Tu progreso se guarda en este navegador. Usa Exportar/Importar para pasarlo a otro dispositivo.")}
+}
+function snap(){try{window.claude&&window.claude.hot&&window.claude.hot.snapshot(state)}catch(e){}}
+function parseClock(x){var p=String(x||"").split(":").map(Number);if(p.some(isNaN))return 0;return(p[0]||0)*3600+(p[1]||0)*60+(p[2]||0)}
+function setProg(k,i,t){prog[k]=prog[k]||{};if(t>0&&!seen[k][i])prog[k][i]=t;else delete prog[k][i]}
+function clearProg(k,i){if(prog[k])delete prog[k][i]}
+function fmt(t){t=Math.floor(t);var h=Math.floor(t/3600),m=Math.floor(t%3600/60),c=t%60;var z=function(n){return String(n).padStart(2,"0")};return z(h)+":"+z(m)+":"+z(c)}
+function setLinks(){refs.forEach(function(r){if(r.go)r.go.href="https://onepace.net/go/"+r.a.slug+"?lang=en&type="+pref.lang+"&res="+pref.res})}
+
+function build(){
+ var s=S(),list=document.getElementById("list"),cur2="";
+ list.innerHTML="";refs=[];
+ s.arcs.forEach(function(a){
+  if(a.saga&&a.saga!==cur2){cur2=a.saga;var h=document.createElement("h2");h.textContent=cur2;h.className="saga";list.appendChild(h)}
+  var k=a.key,go=null,d=document.createElement("details");d.className="arc"+(a.anime?" anime":"");
+  var sm=document.createElement("summary");
+  sm.innerHTML='<span class="dot"></span><span class="nm"><b></b><small></small></span><span class="cnt"></span>';
+  sm.querySelector("b").textContent=a.name;
+  d.appendChild(sm);
+  var body=document.createElement("div");body.className="body";
+  var eps=document.createElement("div");eps.className="eps";
+  var btns=[],hasF=false;
+  for(var i=0;i<a.n;i++){(function(i){
+   var b=document.createElement("button");b.type="button";b.className="ep t-"+a.types[i];if(a.types[i]==="f")hasF=true;
+   b.textContent=a.start+i;b.setAttribute("aria-label",a.name+" episodio "+(a.start+i)+(a.types[i]==="f"?" (relleno)":a.types[i]==="m"?" (mixto)":""));
+   b.addEventListener("click",function(){seen[k][i]=seen[k][i]?0:1;clearProg(k,i);update(true)});
+   eps.appendChild(b);btns.push(b)})(i)}
+  body.appendChild(eps);
+  var row=document.createElement("div");row.className="row";
+  var all=document.createElement("button");all.type="button";all.className="mini";all.textContent="Todo visto";all.addEventListener("click",function(){seen[k]=Array(a.n).fill(1);prog[k]={};update(true)});
+  var none=document.createElement("button");none.type="button";none.className="mini";none.textContent="Ninguno";none.addEventListener("click",function(){seen[k]=Array(a.n).fill(0);prog[k]={};update(true)});
+  row.appendChild(all);row.appendChild(none);
+  if(hasF){var fb=document.createElement("button");fb.type="button";fb.className="mini";fb.textContent="Relleno visto";fb.addEventListener("click",function(){a.types.forEach(function(t,i){if(t==="f"){seen[k][i]=1;clearProg(k,i)}});update(true)});row.appendChild(fb)}
+  if(a.anime){var t=document.createElement("span");t.style.color="var(--mut)";t.textContent="No está en One Pace: se ve en Crunchyroll o Netflix.";row.appendChild(t)}
+  else if(s.link){go=document.createElement("a");go.target="_blank";go.rel="noopener";go.textContent="Ver en Pixeldrain ↗";row.appendChild(go);var op=document.createElement("a");op.href="https://onepace.net/en/watch#"+a.slug;op.target="_blank";op.rel="noopener";op.textContent="Todas las opciones ↗";row.appendChild(op)}
+  var lab=document.createElement("label");lab.className="mini";lab.textContent="Cargar mis archivos";
+  var inp=document.createElement("input");inp.type="file";inp.multiple=true;inp.accept="video/*,.mkv";inp.style.display="none";lab.appendChild(inp);row.appendChild(lab);
+  body.appendChild(row);
+  var mf=document.createElement("div");mf.className="row";mf.style.marginTop="8px";
+  mf.innerHTML='<span>En curso:</span> ep. <input type="number" min="'+a.start+'" max="'+(a.start+a.n-1)+'" style="width:64px" class="mi"> tiempo <input type="time" step="1" value="00:00:00" style="width:120px" class="mt"> ';
+  var sv=document.createElement("button");sv.type="button";sv.className="mini";sv.textContent="Guardar";
+  sv.addEventListener("click",function(){var e=parseInt(mf.querySelector(".mi").value,10)-a.start,t=parseClock(mf.querySelector(".mt").value);if(!(e>=0&&e<a.n))return;setProg(k,e,t);update(true)});
+  mf.appendChild(sv);body.appendChild(mf);
+  var fnote=document.createElement("div");fnote.style.cssText="font-size:12px;color:var(--mut);margin-top:6px";body.appendChild(fnote);
+  var play=document.createElement("div");play.className="eps";play.style.marginTop="8px";body.appendChild(play);
+  d.appendChild(body);list.appendChild(d);
+  var ref={a:a,k:k,d:d,btns:btns,cnt:sm.querySelector(".cnt"),sub:sm.querySelector("small"),play:play,fnote:fnote,go:go};
+  inp.addEventListener("change",function(){setFiles(ref,inp.files)});
+  refs.push(ref);
+  if(files[k])renderPlay(ref);
+ });
+}
+function update(save){
+ var s=S(),tot=0,done=0,remP=0,remA=0,rem=0,mins=0,wip=null,firstOpen=false,skipF=s.filler&&skip;
+ refs.forEach(function(r){
+  var a=r.a,arr=seen[r.k],pg=prog[r.k]||{},c=0,fl=0,wi=-1,n=a.n,per=a.min/n;
+  arr.forEach(function(v,i){
+   var f=a.types[i]==="f",sec=a.anime||f,counted=!(skipF&&f);
+   if(v)c++;
+   if(counted){tot++;if(v)done++}
+   if(!v){
+    if(sec)remA++;else remP++;
+    if(counted){rem++;mins+=per}
+    if(f)fl++;
+   }
+  });
+  r.btns.forEach(function(b,i){b.setAttribute("aria-pressed",arr[i]?"true":"false");var w=!arr[i]&&pg[i]>0;b.classList.toggle("wip",w);b.title=w?"En curso: "+fmt(pg[i]):"";if(w&&wi<0)wi=i});
+  if(wi>=0&&!wip)wip={r:r,i:wi};
+  r.cnt.textContent=c+"/"+n;
+  r.sub.textContent=c===n?"Completado":(wi>=0?"En curso: ep. "+(a.start+wi)+" · "+fmt(pg[wi])+" · ":"")+(n-c)+" por ver"+(s.filler&&fl?" ("+fl+" de relleno)":"");
+  r.d.classList.toggle("done",c===n);
+  if(!firstOpen&&c<n&&save===undefined){r.d.open=true;firstOpen=true}
+ });
+ var pct=tot?Math.round(done/tot*100):0;
+ document.getElementById("rem").textContent=rem;
+ document.getElementById("pfill").style.width=pct+"%";
+ document.getElementById("pbar").setAttribute("aria-valuenow",pct);
+ document.getElementById("pline").textContent=done+" de "+tot+" vistos ("+pct+"%)"+(skipF?" · sin contar el relleno":"");
+ document.getElementById("remP").textContent=remP;
+ document.getElementById("remA").textContent=remA;
+ document.getElementById("remH").textContent=(mins/60).toFixed(0)+" h";
+ var ce=document.getElementById("cont"),cb=document.getElementById("contBtn");
+ if(wip){ce.textContent="Estás en: "+wip.r.a.name+" · episodio "+(wip.r.a.start+wip.i)+" · en "+fmt(prog[wip.r.k][wip.i]);cb.style.display=(files[wip.r.k]||[])[wip.i]?"inline-block":"none";cb._w=wip}
+ else{ce.textContent="";cb.style.display="none";cb._w=null}
+ var g=document.getElementById("goal"),days=0,pd=document.getElementById("perDay"),pl=document.getElementById("perDayLbl");
+ if(g.value){var t=new Date(g.value+"T00:00:00"),nw=new Date();nw.setHours(0,0,0,0);days=Math.ceil((t-nw)/86400000)}
+ if(rem===0){pd.textContent="Al día";pl.textContent="no te queda nada"}
+ else if(days>0){pd.textContent=Math.ceil(mins/days)+" min";pl.textContent="al día durante "+days+" días"}
+ else{pd.textContent="-";pl.textContent="elige una fecha futura"}
+ if(save){persist();snap()}
+}
+function setFiles(r,list){
+ var arr=Array.from(list).filter(function(f){return /^video\//.test(f.type)||/\.(mkv|mp4|webm|m4v)$/i.test(f.name)});
+ arr.sort(function(x,y){return x.name.localeCompare(y.name,undefined,{numeric:true})});
+ files[r.k]=arr;renderPlay(r);update();
+}
+function renderPlay(r){
+ var arr=files[r.k]||[],n=r.a.n;
+ r.play.innerHTML="";
+ r.fnote.textContent=arr.length?(arr.length+" archivos cargados para "+n+" episodios"+(arr.length!==n?" (no coinciden: se asignan por orden de nombre)":"")+". No se guardan: tendrás que cargarlos en cada visita."):"";
+ arr.slice(0,n).forEach(function(f,i){var b=document.createElement("button");b.type="button";b.className="ep pl";b.textContent="▶ "+(r.a.start+i);b.title=f.name;b.addEventListener("click",function(){playEp(r,i)});r.play.appendChild(b)});
+ r.btns.forEach(function(b,i){b.classList.toggle("has",i<arr.length&&i<n)});
+}
+function clearTracks(){var v=document.getElementById("vid");Array.from(v.querySelectorAll("track")).forEach(function(t){t.remove()})}
+function playEp(r,i){
+ var f=(files[r.k]||[])[i];if(!f)return;
+ var v=document.getElementById("vid");
+ cur={r:r,i:i,resume:(prog[r.k]||{})[i]||0,last:0};
+ if(vurl)URL.revokeObjectURL(vurl);
+ clearTracks();document.getElementById("pSub").value="";
+ vurl=URL.createObjectURL(f);v.src=vurl;
+ document.getElementById("player").style.display="block";
+ document.getElementById("pTitle").textContent=r.a.name+" · episodio "+(r.a.start+i)+" · "+f.name;
+ document.getElementById("pNote").textContent="Al terminar se marca como visto y pasa al siguiente. Los subtítulos incrustados en el archivo no se muestran aquí; carga un .srt o .vtt, o usa VLC.";
+ try{var p=v.play();if(p&&p.catch)p.catch(function(){})}catch(e){}
+ try{document.getElementById("player").scrollIntoView({block:"start"})}catch(e){}
+}
+function addSub(f){
+ var v=document.getElementById("vid"),rd=new FileReader();
+ rd.onload=function(){
+  var t=String(rd.result).replace(/\r/g,"");
+  if(!/^\uFEFF?WEBVTT/.test(t))t="WEBVTT\n\n"+t.replace(/(\d+:\d+:\d+),(\d+)/g,"$1.$2");
+  clearTracks();
+  var tr=document.createElement("track");tr.kind="subtitles";tr.label="Subtítulos";tr.default=true;
+  tr.src=URL.createObjectURL(new Blob([t],{type:"text/vtt"}));v.appendChild(tr);
+  setTimeout(function(){if(v.textTracks[0])v.textTracks[0].mode="showing"},150);
+ };
+ rd.readAsText(f);
+}
+function wirePlayer(){
+ var v=document.getElementById("vid");
+ v.addEventListener("ended",function(){
+  if(!cur)return;
+  seen[cur.r.k][cur.i]=1;clearProg(cur.r.k,cur.i);update(true);
+  var f=files[cur.r.k]||[];
+  if(f[cur.i+1]&&cur.i+1<cur.r.a.n)playEp(cur.r,cur.i+1);
+ });
+ v.addEventListener("loadedmetadata",function(){if(cur&&cur.resume>5&&cur.resume<v.duration-20)v.currentTime=cur.resume});
+ v.addEventListener("timeupdate",function(){
+  if(!cur||v.seeking||v.ended)return;
+  var t=Math.floor(v.currentTime);
+  if(t<5||Math.abs(t-cur.last)<3)return;
+  if(isFinite(v.duration)&&v.duration-t<20)return;
+  cur.last=t;setProg(cur.r.k,cur.i,t);update(true);
+ });
+ document.getElementById("contBtn").addEventListener("click",function(e){var w=e.currentTarget._w;if(w)playEp(w.r,w.i)});
+ v.addEventListener("error",function(){document.getElementById("pNote").textContent="El navegador no puede reproducir este archivo (códec o formato). Prueba con VLC."});
+ document.getElementById("pPrev").addEventListener("click",function(){if(cur&&cur.i>0)playEp(cur.r,cur.i-1)});
+ document.getElementById("pNext").addEventListener("click",function(){if(cur&&(files[cur.r.k]||[])[cur.i+1]&&cur.i+1<cur.r.a.n)playEp(cur.r,cur.i+1)});
+ document.getElementById("pSub").addEventListener("change",function(e){var f=e.target.files[0];if(f)addSub(f)});
+}
+function showSeries(){
+ var s=S();
+ Array.from(document.querySelectorAll(".tab")).forEach(function(b){b.setAttribute("aria-pressed",b.dataset.id===sid?"true":"false")});
+ document.getElementById("l1").textContent=s.l1;document.getElementById("l2").textContent=s.l2;
+ document.getElementById("prefRow").style.display=s.link?"flex":"none";
+ document.getElementById("skipRow").style.display=s.filler?"flex":"none";
+ document.getElementById("legend").style.display=s.filler?"flex":"none";
+ document.getElementById("goal").value=goals[sid]||"2027-06-30";
+ document.getElementById("note").textContent=s.id==="onepace"
+  ?"Episodios y duraciones por arco tomados de la web oficial de One Pace el 20 de diciembre de 2026. Wano y Egghead figuran como \"hasta ahora\", así que pueden crecer. El tramo de anime original se calcula a 21 min por episodio. Con el botón \"Ver en Pixeldrain\" de cada arco se abre la carpeta del arco con el idioma y la calidad elegidos (algunos arcos solo existen en una calidad, por ejemplo Whisky Peak en 480p y Amazon Lily en 720p; para esos usa \"Todas las opciones\"). En Brave, si One Pace no carga el vídeo, pulsa el icono del león y baja los Shields solo para ese sitio. También puedes cargar tus propios archivos en cada arco."
+  :"Clasificación de relleno según animefillerlist.com. Canon = episodio de manga; mixto = mezcla de manga y relleno; relleno = sin base en el manga. Los arcos con nombre en español están agrupados por mí para no tener decenas de arcos sueltos de relleno. Calculo 23 min por episodio. Esta serie no tiene enlaces de visionado: usa tu plataforma o carga tus propios archivos en cada arco.";
+ build();setLinks();update();
+}
+function start(d){
+ d=d||{};
+ var s0=null;
+ if(d.seen&&d.v===3)s0=d;
+ else{try{var x=JSON.parse(localStorage.getItem("anime-tracker-v3"));if(x&&x.seen&&x.v===3)s0=x}catch(e){}}
+ if(s0){applyState(s0)}
+ else defaults();
+ normalize();
+ var tabs=document.getElementById("tabs");
+ SERIES.forEach(function(z){var b=document.createElement("button");b.type="button";b.className="tab";b.dataset.id=z.id;b.textContent=z.name;b.addEventListener("click",function(){sid=z.id;showSeries();persist();snap()});tabs.appendChild(b)});
+ var ls=document.getElementById("lang"),rs=document.getElementById("res"),sk=document.getElementById("skip");
+ ls.value=pref.lang;rs.value=pref.res;sk.checked=skip;
+ [ls,rs].forEach(function(e){e.addEventListener("change",function(){pref={lang:ls.value,res:rs.value};setLinks();update(true)})});
+ sk.addEventListener("change",function(){skip=sk.checked;update(true)});
+ document.getElementById("goal").addEventListener("change",function(e){goals[sid]=e.target.value;update(true)});
+ document.getElementById("btnReset").addEventListener("click",function(){var s=S();s.arcs.forEach(function(a){delete prog[a.key]});var keep=JSON.parse(JSON.stringify(seen));defaults();var fresh=seen;seen=keep;s.arcs.forEach(function(a){seen[a.key]=fresh[a.key]});build();setLinks();update(true)});
+ document.getElementById("btnAll").addEventListener("click",function(){var s=S();s.arcs.forEach(function(a){seen[a.key]=Array(a.n).fill(1);delete prog[a.key]});update(true)});
+ document.getElementById("btnExp").addEventListener("click",function(){var b=new Blob([JSON.stringify(state())],{type:"application/json"});var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="progreso-anime.json";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},2000)});
+ var imf=document.getElementById("impf");
+ document.getElementById("btnImp").addEventListener("click",function(){imf.click()});
+ imf.addEventListener("change",function(){var f=imf.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result);if(!d||d.v!==3||!d.seen)throw 0;applyState(d);normalize();build();setLinks();ls.value=pref.lang;rs.value=pref.res;sk.checked=skip;showSeries();persist();snap()}catch(e){alert("Archivo de progreso no válido")}};r.readAsText(f);imf.value=""});
+ wirePlayer();
+ showSeries();snap();
+ setCloudMsg("💾 Tu progreso se guarda en este navegador. Usa Exportar/Importar para pasarlo a otro dispositivo.");initCloud();
+}
+if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(start);else start(null);
+</script>
+</body></html>
