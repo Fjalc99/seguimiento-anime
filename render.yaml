@@ -1,0 +1,7 @@
+# Despliegue en Render: New + → Blueprint → elegir este repositorio. Sitio estático gratis.
+services:
+  - type: web
+    name: seguimiento-anime
+    runtime: static
+    buildCommand: echo "sin build"
+    staticPublishPath: .
