@@ -151,12 +151,14 @@ function parseClock(x){var p=String(x||"").split(":").map(Number);if(p.some(isNa
 function setProg(k,i,t){prog[k]=prog[k]||{};if(t>0&&!seen[k][i])prog[k][i]=t;else delete prog[k][i]}
 function clearProg(k,i){if(prog[k])delete prog[k][i]}
 function fmt(t){t=Math.floor(t);var h=Math.floor(t/3600),m=Math.floor(t%3600/60),c=t%60;var z=function(n){return String(n).padStart(2,"0")};return z(h)+":"+z(m)+":"+z(c)}
+var ESDUB={"water-seven":[720,1080]};
 var ESUB={"romance-dawn":[480,720,1080],"orange-town":[480,720,1080],"syrup-village":[480,720,1080],"gaimon":[720,1080],"baratie":[480,720,1080],"arlong-park":[480,720,1080],"the-adventures-of-buggys-crew":[480,720,1080],"loguetown":[480,720,1080],"reverse-mountain":[720,1080],"whisky-peak":[480],"the-trials-of-koby-meppo":[720,1080],"little-garden":[480,720,1080],"drum-island":[720,1080],"alabasta":[480,720,1080],"jaya":[720,1080],"skypiea":[480,720,1080],"enies-lobby":[480,720,1080],"post-enies-lobby":[480,720,1080],"thriller-bark":[720],"sabaody-archipelago":[720],"amazon-lily":[720],"impel-down":[720],"if-you-could-go-anywhere-the-adventures-of-the-straw-hats":[480,720,1080],"marineford":[720],"post-war":[720,1080],"return-to-sabaody":[720,1080],"fishman-island":[480,720,1080],"punk-hazard":[720],"dressrosa":[720],"zou":[720],"whole-cake-island":[720],"reverie":[480,720,1080],"wano":[480,720,1080]};
 function bestRes(list,want){var w=+want,ok=list.filter(function(x){return x<=w});return ok.length?ok[ok.length-1]:list[0]}
 function setLinks(){var es=pref.lang==="es-sub";refs.forEach(function(r){if(!r.go)return;var sl=r.a.slug;
  if(es){var L=ESUB[sl];
   if(L){r.go.href="https://onepace.net/go/"+sl+"?lang=es-419&type=sub&res="+bestRes(L,pref.res);r.go.textContent="Ver en Pixeldrain (sub español) ↗";r.go.title="Calidad disponible: "+L.join("p, ")+"p"}
-  else{r.go.href="https://onepace.net/es-419/watch#"+sl;r.go.textContent="Sin sub español en One Pace: ver opciones ↗";r.go.title="Este arco no tiene subtítulos en español en One Pace"}
+  else if(ESDUB[sl]){var D=ESDUB[sl];r.go.href="https://onepace.net/go/"+sl+"?lang=es-419&type=dub&res="+bestRes(D,pref.res);r.go.textContent="Ver en Pixeldrain (doblaje español) ↗";r.go.title="No hay subtítulos en español para este arco; sí doblaje. Calidad: "+D.join("p, ")+"p"}
+  else{r.go.href="https://onepace.net/es-419/watch#"+sl;r.go.textContent="Sin español en One Pace: ver opciones ↗";r.go.title="Este arco no tiene subtítulos en español en One Pace"}
   if(r.op)r.op.href="https://onepace.net/es-419/watch#"+sl}
  else{var t=pref.lang==="en-dub"?"dub":"sub";r.go.href="https://onepace.net/go/"+sl+"?lang=en&type="+t+"&res="+pref.res;r.go.textContent="Ver en Pixeldrain ↗";r.go.title="";if(r.op)r.op.href="https://onepace.net/en/watch#"+sl}})}
 
