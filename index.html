@@ -67,7 +67,9 @@ button,input,select{font:inherit;color:inherit}
 <button class="btn" id="btnDirRe" type="button" style="display:none">🔄 Reconectar mi carpeta</button>
 <label class="btn" for="dirf">📁 Elegir carpeta (modo simple)</label><input type="file" id="dirf" webkitdirectory multiple style="display:none">
 </div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><button class="btn" id="btnSave" type="button" style="display:none">💾 Guardar copia en el navegador</button><button class="btn" id="btnWipe" type="button" style="display:none">🗑 Borrar la copia</button></div>
 <div id="dirNote" style="font-size:12px;color:var(--mut);margin-top:6px"></div>
+<div id="saveNote" style="font-size:12px;color:var(--mut);margin-top:4px"></div>
 </section>
 
 <div id="list"></div>
@@ -303,6 +305,7 @@ async function initDir(){
  else{note.textContent="Se recuerda la carpeta: la próxima vez solo tendrás que pulsar Reconectar.";
   b.addEventListener("click",async function(){try{var h=await window.showDirectoryPicker({mode:"read"});dirHandle=h;try{await idbSet("dir:"+sid,h)}catch(e){}await scanHandle(h);re.style.display="none"}catch(e){}});
   re.addEventListener("click",async function(){try{var p=await dirHandle.requestPermission({mode:"read"});if(p==="granted"){await scanHandle(dirHandle);re.style.display="none"}}catch(e){}});}
+ if(OPFS){var bs=document.getElementById("btnSave"),bw=document.getElementById("btnWipe");bs.style.display="inline-block";bw.style.display="inline-block";bs.addEventListener("click",saveCopy);bw.addEventListener("click",wipeCopy);if(!fsa)note.textContent+=" Para no repetirlo, pulsa \"Guardar copia en el navegador\": copia los vídeos una vez (ocupa el mismo espacio que ocupan ahora) y después se cargan solos."}
  document.getElementById("dirf").addEventListener("change",function(e){var l=Array.from(e.target.files).filter(function(f){return VID.test(f.name)}).map(function(f){return{file:f,path:f.webkitRelativePath||f.name}});assignDir(l);e.target.value=""});
 }
 async function loadSavedDir(){
@@ -312,6 +315,55 @@ async function loadSavedDir(){
   if(q==="granted"){await scanHandle(h);document.getElementById("btnDirRe").style.display="none"}
   else document.getElementById("btnDirRe").style.display="inline-block"}catch(e){}
 }
+
+var OPFS=!!(navigator.storage&&navigator.storage.getDirectory);
+function safeName(n){return n.replace(/[\\\/:*?"<>|]/g,"_")}
+async function copyDir(){var root=await navigator.storage.getDirectory();return root.getDirectoryHandle("at-"+sid,{create:true})}
+async function saveCopy(){
+ var sn=document.getElementById("saveNote"),btn=document.getElementById("btnSave"),s=S();
+ var todo=[];s.arcs.forEach(function(a,i){(files[a.key]||[]).slice(0,a.n).forEach(function(f){todo.push({i:i,f:f})})});
+ if(!todo.length){sn.textContent="Primero elige la carpeta con tus vídeos.";return}
+ btn.disabled=true;
+ try{
+  try{if(navigator.storage.persist)await navigator.storage.persist()}catch(e){}
+  var base=await copyDir(),done=0,skipped=0;
+  for(var j=0;j<todo.length;j++){
+   var t=todo[j],ad=await base.getDirectoryHandle(String(t.i),{create:true}),nm=safeName(t.f.name),fh=null;
+   try{fh=await ad.getFileHandle(nm);var old=await fh.getFile();if(old.size===t.f.size){skipped++;sn.textContent="Copiando "+(j+1)+" de "+todo.length+"...";continue}}catch(e){}
+   fh=await ad.getFileHandle(nm,{create:true});
+   var w=await fh.createWritable();
+   try{await t.f.stream().pipeTo(w)}catch(e){try{await w.abort()}catch(z){}throw e}
+   done++;sn.textContent="Copiando "+(j+1)+" de "+todo.length+" ("+nm+")...";
+  }
+  sn.textContent="Listo: "+done+" copiados"+(skipped?", "+skipped+" ya estaban":"")+". La próxima vez se cargan solos al abrir la página.";
+  showUsage();
+ }catch(e){
+  sn.textContent=(e&&e.name==="QuotaExceededError")?"No hay espacio suficiente en el navegador. Libera disco o guarda menos arcos.":"No se pudo copiar: "+(e&&e.message?e.message:e);
+ }
+ btn.disabled=false;
+}
+async function loadCopy(){
+ if(!OPFS)return;
+ try{
+  var root=await navigator.storage.getDirectory(),base;
+  try{base=await root.getDirectoryHandle("at-"+sid)}catch(e){return}
+  var s=S(),n=0;
+  for(var i=0;i<s.arcs.length;i++){
+   var a=s.arcs[i],ad;try{ad=await base.getDirectoryHandle(String(i))}catch(e){continue}
+   var l=[];for await(var e of ad.values()){if(e.kind==="file")l.push(await e.getFile())}
+   if(l.length){l.sort(function(x,y){return x.name.localeCompare(y.name,undefined,{numeric:true})});files[a.key]=l;n+=l.length}
+  }
+  if(n){refs.forEach(function(r){if(files[r.k]){r.fromDir=true;renderPlay(r)}});update();document.getElementById("saveNote").textContent=n+" vídeos cargados desde la copia guardada en este navegador."}
+  showUsage();
+ }catch(e){}
+}
+async function wipeCopy(){
+ if(!confirm("¿Borrar la copia de vídeos guardada en el navegador para esta serie? Tus archivos originales no se tocan."))return;
+ try{var root=await navigator.storage.getDirectory();await root.removeEntry("at-"+sid,{recursive:true})}catch(e){}
+ S().arcs.forEach(function(a){delete files[a.key]});build();setLinks();update();
+ document.getElementById("saveNote").textContent="Copia borrada.";
+}
+async function showUsage(){try{var q=await navigator.storage.estimate();var u=document.getElementById("saveNote");if(q&&q.usage!=null&&/Listo|cargados|Copia/.test(u.textContent))u.textContent+=" · Ocupa "+(q.usage/1073741824).toFixed(1)+" GB de "+(q.quota/1073741824).toFixed(0)+" GB disponibles."}catch(e){}}
 function clearTracks(){var v=document.getElementById("vid");Array.from(v.querySelectorAll("track")).forEach(function(t){t.remove()})}
 function playEp(r,i){
  var f=(files[r.k]||[])[i];if(!f)return;
@@ -382,7 +434,7 @@ function start(d){
  else defaults();
  normalize();
  var tabs=document.getElementById("tabs");
- SERIES.forEach(function(z){var b=document.createElement("button");b.type="button";b.className="tab";b.dataset.id=z.id;b.textContent=z.name;b.addEventListener("click",function(){sid=z.id;showSeries();persist();snap();loadSavedDir()});tabs.appendChild(b)});
+ SERIES.forEach(function(z){var b=document.createElement("button");b.type="button";b.className="tab";b.dataset.id=z.id;b.textContent=z.name;b.addEventListener("click",function(){sid=z.id;showSeries();persist();snap();loadCopy().then(loadSavedDir)});tabs.appendChild(b)});
  var ls=document.getElementById("lang"),rs=document.getElementById("res"),sk=document.getElementById("skip");
  ls.value=pref.lang;rs.value=pref.res;sk.checked=skip;
  [ls,rs].forEach(function(e){e.addEventListener("change",function(){pref={lang:ls.value,res:rs.value};setLinks();update(true)})});
@@ -395,7 +447,7 @@ function start(d){
  document.getElementById("btnImp").addEventListener("click",function(){imf.click()});
  imf.addEventListener("change",function(){var f=imf.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result);if(!d||d.v!==3||!d.seen)throw 0;applyState(d);normalize();build();setLinks();ls.value=pref.lang;rs.value=pref.res;sk.checked=skip;showSeries();persist();snap()}catch(e){alert("Archivo de progreso no válido")}};r.readAsText(f);imf.value=""});
  wirePlayer();
- showSeries();snap();initDir().then(loadSavedDir);
+ showSeries();snap();initDir().then(loadCopy).then(loadSavedDir);
  setCloudMsg("💾 Tu progreso se guarda en este navegador. Usa Exportar/Importar para pasarlo a otro dispositivo.");initCloud();
 }
 if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(start);else start(null);
