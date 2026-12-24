@@ -302,6 +302,17 @@ function renderPlay(r){
  r.fnote.textContent=arr.length?(arr.length+" archivos cargados para "+n+" episodios"+(arr.length!==n?" (no coinciden: se asignan por orden de nombre)":"")+(r.fromDir?". Salen de tu carpeta.":". Cargados a mano: no se guardan entre visitas; usa \"Elegir carpeta\" arriba.")):"";
  arr.slice(0,n).forEach(function(f,i){var b=document.createElement("button");b.type="button";b.className="ep pl";b.textContent="▶ "+(r.a.start+i);b.title=f.name;b.addEventListener("click",function(){playEp(r,i)});r.play.appendChild(b)});
  r.btns.forEach(function(b,i){b.classList.toggle("has",i<arr.length&&i<n)});
+ if(arr.length){var d=document.createElement("button");d.type="button";d.className="mini delarc";d.textContent="🗑 Borrar vídeos de este arco";d.addEventListener("click",function(){delArc(r)});r.play.appendChild(d)}
+}
+async function delArc(r){
+ var seenN=(seen[r.k]||[]).filter(Boolean).length,left=r.a.n-seenN;
+ if(!confirm("¿Borrar de la página los vídeos de "+r.a.name+"?"+(left>0?" Aún te quedan "+left+" episodios sin ver.":"")+" Se libera la copia del navegador. Tus archivos originales y lo marcado como visto no se tocan."))return;
+ var i=S().arcs.map(function(a){return a.key}).indexOf(r.k);
+ try{var root=await navigator.storage.getDirectory(),base=await root.getDirectoryHandle("at-"+sid);await base.removeEntry(String(i),{recursive:true})}
+ catch(e){if(e&&e.name!=="NotFoundError"&&OPFS){alert("No se pudo borrar la copia: "+e.message);return}}
+ if(cur&&cur.r.k===r.k){var v=document.getElementById("vid");cur=null;v.pause();v.removeAttribute("src");v.load();clearTracks();document.getElementById("player").style.display="none"}
+ delete files[r.k];renderPlay(r);update();
+ document.getElementById("saveNote").textContent="Vídeos de "+r.a.name+" borrados.";
 }
 
 var VID=/\.(mkv|mp4|webm|m4v)$/i,dirHandle=null;
