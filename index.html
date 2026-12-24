@@ -104,12 +104,6 @@ body[data-s=naruto] .bar>i{background:repeating-linear-gradient(115deg,#d96b12 0
 <button class="btn" id="btnExp" type="button">Exportar mi progreso</button>
 <button class="btn" id="btnImp" type="button">Importar progreso</button>
 <input type="file" id="impf" accept=".json,application/json" style="display:none">
-<div id="packRow" style="display:flex;gap:8px;flex-wrap:wrap;width:100%;align-items:center">
-<button class="btn" id="btnPackOut" type="button">📦 Exportar con vídeos</button>
-<button class="btn" id="btnPackIn" type="button">📦 Importar con vídeos</button>
-<input type="file" id="packf" accept=".animepack" style="display:none">
-<span id="packNote" role="status" style="font-size:12px;color:var(--mut);width:100%">El paquete lleva tu progreso y los vídeos cargados de la pestaña abierta. Ocupa lo mismo que los vídeos.</span>
-</div>
 </div>
 <style>
 .btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px;cursor:pointer;font-size:14px}.btn:hover{border-color:var(--acc)}
@@ -394,50 +388,6 @@ async function wipeCopy(){
  document.getElementById("saveNote").textContent="Copia borrada.";
 }
 async function showUsage(){try{var q=await navigator.storage.estimate();var u=document.getElementById("saveNote");if(q&&q.usage!=null&&/Listo|cargados|Copia/.test(u.textContent))u.textContent+=" · Ocupa "+(q.usage/1073741824).toFixed(1)+" GB de "+(q.quota/1073741824).toFixed(0)+" GB disponibles."}catch(e){}}
-
-var PACK="ANIMEPK1";
-function gb(n){return n>1073741824?(n/1073741824).toFixed(1)+" GB":Math.ceil(n/1048576)+" MB"}
-function packNote(m){document.getElementById("packNote").textContent=m}
-function exportPack(){
- var s=S(),list=[],blobs=[],total=0;
- s.arcs.forEach(function(a,i){(files[a.key]||[]).slice(0,a.n).forEach(function(f){list.push({arc:i,name:f.name,size:f.size});blobs.push(f);total+=f.size})});
- if(!list.length){packNote("No hay vídeos cargados en esta pestaña. Elige primero tu carpeta.");return}
- var man=new TextEncoder().encode(JSON.stringify({sid:sid,state:state(),files:list})),len=new DataView(new ArrayBuffer(4));
- len.setUint32(0,man.length,true);
- var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([PACK,len.buffer,man].concat(blobs),{type:"application/octet-stream"}));
- a.download="anime-"+sid+"-con-videos.animepack";document.body.appendChild(a);a.click();a.remove();
- packNote("Descargando "+list.length+" vídeos ("+gb(total)+"). Espera a que termine la descarga antes de cerrar la página.");
-}
-async function importPack(f,applyProgress){
- var bi=document.getElementById("btnPackIn");
- try{
-  var head=new Uint8Array(await f.slice(0,12).arrayBuffer());
-  if(new TextDecoder().decode(head.slice(0,8))!==PACK)throw new Error("no es un paquete de esta página");
-  var ml=new DataView(head.buffer).getUint32(8,true);if(ml>5000000)throw new Error("el paquete está dañado");
-  var m=JSON.parse(await f.slice(12,12+ml).text()),z=SERIES.filter(function(x){return x.id===m.sid})[0];
-  if(!z||!Array.isArray(m.files))throw new Error("el paquete está dañado");
-  var total=0;m.files.forEach(function(x){if(!(Number.isInteger(x.arc)&&x.arc>=0&&x.arc<z.arcs.length&&Number.isInteger(x.size)&&x.size>=0&&VID.test(String(x.name))))throw new Error("el paquete está dañado");total+=x.size});
-  if(12+ml+total!==f.size)throw new Error("el paquete está incompleto (¿se cortó la descarga o la copia?)");
-  if(!OPFS)throw new Error("este navegador no permite guardar los vídeos");
-  bi.disabled=true;
-  try{if(navigator.storage.persist)await navigator.storage.persist()}catch(e){}
-  var root=await navigator.storage.getDirectory(),base=await root.getDirectoryHandle("at-"+m.sid,{create:true}),off=12+ml;
-  for(var j=0;j<m.files.length;j++){
-   var x=m.files[j],part=f.slice(off,off+x.size);off+=x.size;
-   packNote("Importando "+(j+1)+" de "+m.files.length+" ("+x.name+")...");
-   var ad=await base.getDirectoryHandle(String(x.arc),{create:true}),nm=safeName(String(x.name));
-   try{var old=await (await ad.getFileHandle(nm)).getFile();if(old.size===x.size)continue}catch(e){}
-   var w=await (await ad.getFileHandle(nm,{create:true})).createWritable();
-   try{await part.stream().pipeTo(w)}catch(e){try{await w.abort()}catch(q){}try{await ad.removeEntry(nm)}catch(q){}throw e}
-  }
-  if(m.state&&m.state.v===3&&m.state.seen&&confirm("Vídeos importados. ¿Cargar también el progreso del paquete? Sustituye al tuyo."))applyProgress(m.state);
-  sid=m.sid;showSeries();persist();snap();await loadCopy();
-  packNote("Listo: "+m.files.length+" vídeos importados. Se cargan solos la próxima vez.");
- }catch(e){
-  packNote(e&&e.name==="QuotaExceededError"?"No hay espacio suficiente para importar los vídeos.":"No se pudo importar: "+(e&&e.message?e.message:e));
- }
- bi.disabled=false;
-}
 function clearTracks(){var v=document.getElementById("vid");Array.from(v.querySelectorAll("track")).forEach(function(t){t.remove()})}
 function playEp(r,i){
  var f=(files[r.k]||[])[i];if(!f)return;
@@ -522,11 +472,6 @@ function start(d){
  var imf=document.getElementById("impf");
  document.getElementById("btnImp").addEventListener("click",function(){imf.click()});
  imf.addEventListener("change",function(){var f=imf.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result);if(!d||d.v!==3||!d.seen)throw 0;applyState(d);normalize();build();setLinks();ls.value=pref.lang;rs.value=pref.res;sk.checked=skip;showSeries();persist();snap()}catch(e){alert("Archivo de progreso no válido")}};r.readAsText(f);imf.value=""});
- var pf=document.getElementById("packf");
- if(window.claude)document.getElementById("packRow").style.display="none";
- document.getElementById("btnPackOut").addEventListener("click",exportPack);
- document.getElementById("btnPackIn").addEventListener("click",function(){pf.click()});
- pf.addEventListener("change",function(){var f=pf.files[0];pf.value="";if(f)importPack(f,function(d){applyState(d);normalize();build();setLinks();ls.value=pref.lang;rs.value=pref.res;sk.checked=skip})});
  wirePlayer();
  showSeries();snap();initDir().then(loadCopy).then(loadSavedDir);
  setCloudMsg("💾 Tu progreso se guarda en este navegador. Usa Exportar/Importar para pasarlo a otro dispositivo.");initCloud();
