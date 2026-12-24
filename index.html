@@ -108,6 +108,8 @@ body[data-s=naruto] .bar>i{background:repeating-linear-gradient(115deg,#d96b12 0
 <button class="btn" id="btnPackOut" type="button">📦 Exportar con vídeos</button>
 <button class="btn" id="btnPackIn" type="button">📦 Importar con vídeos</button>
 <input type="file" id="packf" accept=".animepack" style="display:none">
+<button class="btn" id="btnDrvOut" type="button">☁ Exportar y abrir Drive</button>
+<button class="btn" id="btnDrvIn" type="button">☁ Abrir lo compartido en Drive</button>
 <span id="packNote" role="status" style="font-size:12px;color:var(--mut);width:100%">El paquete lleva tu progreso y los vídeos cargados de la pestaña abierta. Ocupa lo mismo que los vídeos.</span>
 </div>
 </div>
@@ -398,7 +400,7 @@ async function showUsage(){try{var q=await navigator.storage.estimate();var u=do
 var PACK="ANIMEPK1";
 function gb(n){return n>1073741824?(n/1073741824).toFixed(1)+" GB":Math.ceil(n/1048576)+" MB"}
 function packNote(m){document.getElementById("packNote").textContent=m}
-function exportPack(){
+function exportPack(){ /* devuelve true si hay descarga */
  var s=S(),list=[],blobs=[],total=0;
  s.arcs.forEach(function(a,i){(files[a.key]||[]).slice(0,a.n).forEach(function(f){list.push({arc:i,name:f.name,size:f.size});blobs.push(f);total+=f.size})});
  if(!list.length){packNote("No hay vídeos cargados en esta pestaña. Elige primero tu carpeta.");return}
@@ -407,6 +409,7 @@ function exportPack(){
  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([PACK,len.buffer,man].concat(blobs),{type:"application/octet-stream"}));
  a.download="anime-"+sid+"-con-videos.animepack";document.body.appendChild(a);a.click();a.remove();
  packNote("Descargando "+list.length+" vídeos ("+gb(total)+"). Espera a que termine la descarga antes de cerrar la página.");
+ return true;
 }
 async function importPack(f,applyProgress){
  var bi=document.getElementById("btnPackIn");
@@ -526,6 +529,15 @@ function start(d){
  if(window.claude)document.getElementById("packRow").style.display="none";
  document.getElementById("btnPackOut").addEventListener("click",exportPack);
  document.getElementById("btnPackIn").addEventListener("click",function(){pf.click()});
+ document.getElementById("btnDrvOut").addEventListener("click",function(){
+  if(!exportPack())return;
+  window.open("https://drive.google.com/drive/my-drive","_blank","noopener");
+  packNote("1) Espera a que acabe la descarga. 2) En la pestaña de Drive, arrastra el archivo .animepack de Descargas. 3) Clic derecho sobre él, Compartir, y pon su correo.");
+ });
+ document.getElementById("btnDrvIn").addEventListener("click",function(){
+  window.open("https://drive.google.com/drive/shared-with-me","_blank","noopener");
+  packNote("1) En Drive, descarga el archivo .animepack. 2) Vuelve aquí y pulsa \"Importar con vídeos\" para elegirlo.");
+ });
  pf.addEventListener("change",function(){var f=pf.files[0];pf.value="";if(f)importPack(f,function(d){applyState(d);normalize();build();setLinks();ls.value=pref.lang;rs.value=pref.res;sk.checked=skip})});
  wirePlayer();
  showSeries();snap();initDir().then(loadCopy).then(loadSavedDir);
